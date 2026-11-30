@@ -1,4 +1,132 @@
+
 package org.example.gestionacademica2dam;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Scanner;
+import java.util.stream.Stream;
+
 public class GestionAcademica2DAM {
+
+    // Carpeta raíz del sistema
+    private static final Path RUTA_RAIZ = Path.of("gestion_academica_2dam");
+
+    // Subdirectorios que necesita la aplicación
+    private static final String[] CARPETAS = {
+            "pendientes",
+            "procesados",
+            "errores",
+            "informes",
+            "logs"
+    };
+
+    // Ruta del censo consolidado
+    private static final Path RUTA_CENSO =
+            RUTA_RAIZ.resolve("informes/calificaciones_2dam.csv");
+
+    public static void main(String[] args) {
+        crearEstructura();
+        Scanner scanner = new Scanner(System.in);
+        int opcion;
+
+        do {
+            mostrarMenu();
+
+            System.out.print("  Seleccione una opción: ");
+            String entrada = scanner.nextLine();
+
+            try {
+                opcion = Integer.parseInt(entrada);
+
+                switch (opcion) {
+                    case 1:
+                        GeneradorDatosPrueba.generarLote();
+                        break;
+
+                    case 2:
+                        System.out.println("[INFO] Procesamiento de lotes pendiente de implementar.");
+                        break;
+
+                    case 3:
+                        System.out.println("[INFO] Consulta de expedientes pendiente de implementar.");
+                        break;
+
+                    case 4:
+                        System.out.println("[INFO] Emisión del acta pendiente de implementar.");
+                        break;
+
+                    case 0:
+                        System.out.println("Cerrando Motor ETL Académico. ¡Hasta pronto!");
+                        break;
+
+                    default:
+                        System.out.println("[ERROR] Opción no válida.");
+                }
+            } catch (NumberFormatException e) {
+                opcion = -1;
+                System.out.println("[ERROR] Introduzca un número válido.");
+            }
+
+        } while (opcion != 0);
+        scanner.close();
+    }
+
+    // Crea la carpeta raíz y sus subdirectorios
+    private static void crearEstructura() {
+
+        try {
+            Files.createDirectories(RUTA_RAIZ);
+
+            for (String carpeta : CARPETAS) {
+                Files.createDirectories(RUTA_RAIZ.resolve(carpeta));
+            }
+
+            System.out.println("[NIO.2] Estructura verificada en: "
+                    + RUTA_RAIZ + "/");
+        } catch (IOException e) {
+            System.out.println("[ERROR] No se pudo crear la estructura de carpetas.");
+            e.printStackTrace();
+        }
+    }
+
+    // Muestra el menú principal y el estado del sistema
+    private static void mostrarMenu() {
+
+        int lotesPendientes = contarLotesPendientes();
+
+        boolean censoExiste = Files.exists(RUTA_CENSO);
+
+        System.out.println("\n======================================================================\n" +
+                             "  MOTOR ETL ACADÉMICO 2º DAM - GESTIÓN DE NOTAS Y ASISTENCIA           \n" +
+                             "======================================================================\n" +
+                             "[ESTADO] Lotes .zip pendientes en /pendientes/: \n" +
+                             "  " + lotesPendientes + " | Censo consolidado: \n" +
+                             "  " + (censoExiste ? "SÍ" : "NO"));
+        System.out.println("----------------------------------------------------------------------\n" +
+                           "  MENÚ PRINCIPAL\n" +
+                           "  1. Generar lote de prueba (GeneradorDatosPrueba)\n" +
+                           "  2. Consumir y procesar lotes de /pendientes/\n" +
+                           "  3. Consultar expediente de alumno (por ID)\n" +
+                           "  4. Emitir Acta Final de Titulación\n" +
+                           "  0. Salir\n" +
+                           "----------------------------------------------------------------------");
+    }
+
+    // Cuenta los archivos ZIP de la carpeta pendientes
+    private static int contarLotesPendientes() {
+        Path rutaPendientes = RUTA_RAIZ.resolve("pendientes");
+
+        try (Stream<Path> archivos = Files.list(rutaPendientes)) {
+            return (int) archivos
+                    .filter(Files::isRegularFile)
+                    .filter(archivo -> archivo.toString().toLowerCase().endsWith(".zip"))
+                    .count();
+
+        } catch (IOException e) {
+            System.out.println("[ERROR] No se pudieron contar los lotes pendientes.");
+            return 0;
+        }
+    }
 }
+
