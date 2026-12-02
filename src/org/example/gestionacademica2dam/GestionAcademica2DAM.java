@@ -4,13 +4,14 @@ package org.example.gestionacademica2dam;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.stream.Stream;
 
 public class GestionAcademica2DAM {
 
     // Carpeta raíz del sistema
-    private static final Path RUTA_RAIZ = Path.of("gestion_academica_2dam");
+    private static final Path RUTA_RAIZ = Path.of("gestion_academia_2dam");
 
     // Subdirectorios que necesita la aplicación
     private static final String[] CARPETAS = {
@@ -27,6 +28,15 @@ public class GestionAcademica2DAM {
 
     public static void main(String[] args) {
         crearEstructura();
+
+        Map<Integer, Alumno> alumnos;
+
+        try {
+            alumnos = ProcesadorLotes.cargarCenso();
+        } catch (IOException e) {
+            System.out.println("[ERROR] No se pudo cargar el censo de alumnos.");
+            alumnos = new java.util.LinkedHashMap<>();
+        }
         Scanner scanner = new Scanner(System.in);
         int opcion;
 
@@ -45,11 +55,19 @@ public class GestionAcademica2DAM {
                         break;
 
                     case 2:
-                        System.out.println("[INFO] Procesamiento de lotes pendiente de implementar.");
+                        ProcesadorLotes.procesarLotes();
                         break;
 
                     case 3:
-                        System.out.println("[INFO] Consulta de expedientes pendiente de implementar.");
+                        System.out.print("Introduce el ID del alumno: ");
+                        int idConsulta = Integer.parseInt(scanner.nextLine());
+
+                        try {
+                            ProcesadorLotes.consultarExpediente(idConsulta, alumnos);
+                        } catch (IOException e) {
+                            System.out.println("[ERROR] No se pudo consultar el expediente.");
+                            System.out.println(e.getMessage());
+                        }
                         break;
 
                     case 4:
