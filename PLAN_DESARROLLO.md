@@ -111,7 +111,7 @@ Están ordenadas por dependencias. Cada fase termina con una comprobación sacad
 
 ## Decisiones pendientes
 
-1. **Datos de ejemplo versionados.** `gestion_academia_2dam/` (con el nombre antiguo) está en git. Propuesta: borrarla del repositorio y añadir `gestion_academica_2dam/` al `.gitignore`, porque son datos que se generan al ejecutar.
+1. ~~**Datos de ejemplo versionados.**~~ ✅ Resuelto: la carpeta antigua se ha quitado del repositorio y `gestion_academica_2dam/` está en `.gitignore`.
 2. **Enunciado principal.** Este PDF son solo los anexos. Si hay un enunciado o una rúbrica aparte (estructura de clases obligatoria, periodo del hilo de vigilancia, entregables…), conviene revisarlo antes de la fase 6.
 3. **Origen en las líneas de log.** El PDF muestra `GestionAcademica2DAM procesarLotes` como clase y método. Para que salga igual hay que usar `logger.logp(...)` con ese origen o mover el método. ¿Importa que sea idéntico?
 4. **Periodo del hilo demonio.** El PDF muestra entradas cada 20 s. Propuesta: 20 s.

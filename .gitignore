@@ -28,3 +28,6 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+### Datos generados al ejecutar la aplicación ###
+gestion_academica_2dam/
+gestion_academia_2dam/

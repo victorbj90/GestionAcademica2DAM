@@ -80,7 +80,7 @@ GestionAcademica2DAM/
 
 Todas las carpetas se crean automáticamente al arrancar el programa.
 
-> La carpeta `gestion_academia_2dam/` (sin la **c**) que hay en el repositorio es de una versión anterior con el nombre mal escrito; el programa ya no la usa.
+La carpeta `gestion_academica_2dam/` contiene datos generados al ejecutar, así que está en `.gitignore` y no se sube al repositorio.
 
 ## Formatos de los ficheros
 
