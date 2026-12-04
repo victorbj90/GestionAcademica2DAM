@@ -10,21 +10,8 @@ import java.util.stream.Stream;
 
 public class GestionAcademica2DAM {
 
-    // Carpeta raíz del sistema
-    private static final Path RUTA_RAIZ = Path.of("gestion_academia_2dam");
-
-    // Subdirectorios que necesita la aplicación
-    private static final String[] CARPETAS = {
-            "pendientes",
-            "procesados",
-            "errores",
-            "informes",
-            "logs"
-    };
-
     // Ruta del censo consolidado
-    private static final Path RUTA_CENSO =
-            RUTA_RAIZ.resolve("informes/calificaciones_2dam.csv");
+    private static final Path RUTA_CENSO = Rutas.CENSO;
 
     public static void main(String[] args) {
         crearEstructura();
@@ -101,14 +88,14 @@ public class GestionAcademica2DAM {
     private static void crearEstructura() {
 
         try {
-            Files.createDirectories(RUTA_RAIZ);
+            Files.createDirectories(Rutas.RAIZ);
 
-            for (String carpeta : CARPETAS) {
-                Files.createDirectories(RUTA_RAIZ.resolve(carpeta));
+            for (Path carpeta : Rutas.SUBCARPETAS) {
+                Files.createDirectories(carpeta);
             }
 
             System.out.println("[NIO.2] Estructura verificada en: "
-                    + RUTA_RAIZ + "/");
+                    + Rutas.mostrar(Rutas.RAIZ) + "/");
         } catch (IOException e) {
             System.out.println("[ERROR] No se pudo crear la estructura de carpetas.");
             e.printStackTrace();
@@ -140,7 +127,7 @@ public class GestionAcademica2DAM {
 
     // Cuenta los archivos ZIP de la carpeta pendientes
     private static int contarLotesPendientes() {
-        Path rutaPendientes = RUTA_RAIZ.resolve("pendientes");
+        Path rutaPendientes = Rutas.PENDIENTES;
 
         try (Stream<Path> archivos = Files.list(rutaPendientes)) {
             return (int) archivos

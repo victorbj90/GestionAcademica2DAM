@@ -17,7 +17,7 @@ Proyecto didáctico centrado en el manejo de ficheros en Java: **NIO.2** (`Path`
 
 ## Cómo ejecutarlo
 
-> ⚠️ Todas las rutas son **relativas** (`gestion_academia_2dam/...`). Ejecuta siempre el programa desde la **raíz del proyecto**, o se creará una estructura de carpetas nueva en otro sitio.
+> ⚠️ Todas las rutas son **relativas** (`gestion_academica_2dam/...`). Ejecuta siempre el programa desde la **raíz del proyecto**, o se creará una estructura de carpetas nueva en otro sitio.
 
 ### Desde IntelliJ IDEA
 
@@ -68,8 +68,9 @@ GestionAcademica2DAM/
 │   ├── GestionAcademica2DAM.java   # main: crea carpetas, carga el censo y muestra el menú
 │   ├── GeneradorDatosPrueba.java   # genera lotes ZIP de prueba (semana 1 y semana 2)
 │   ├── ProcesadorLotes.java        # lee ZIP, valida, genera informes, consulta expedientes
+│   ├── Rutas.java                  # rutas centralizadas de carpetas y ficheros
 │   └── Alumno.java                 # modelo: id, nombre y 4 notas
-└── gestion_academia_2dam/          # datos de trabajo (se crea al arrancar)
+└── gestion_academica_2dam/          # datos de trabajo (se crea al arrancar)
     ├── pendientes/                 # lotes .zip por procesar
     ├── procesados/                 # lotes procesados correctamente
     ├── errores/                    # lotes rechazados
@@ -77,9 +78,9 @@ GestionAcademica2DAM/
     └── logs/                       # reservado (aún no se usa)
 ```
 
-Git no guarda carpetas vacías, por eso en el repositorio solo aparecen `informes/` y `procesados/`. El resto se crea automáticamente al arrancar el programa.
+Todas las carpetas se crean automáticamente al arrancar el programa.
 
-El repositorio incluye ya el resultado de procesar las semanas 1 y 2 (dos ZIP en `procesados/` e informes generados), como ejemplo de salida.
+> La carpeta `gestion_academia_2dam/` (sin la **c**) que hay en el repositorio es de una versión anterior con el nombre mal escrito; el programa ya no la usa.
 
 ## Formatos de los ficheros
 
@@ -111,7 +112,7 @@ Registros de **14 bytes**; el tamaño total debe ser múltiplo de 14 y no puede 
 | Bytes | Tipo | Campo |
 |---|---|---|
 | 4 | `int` | ID del alumno |
-| 6 | texto UTF-8, relleno con espacios | Grupo (`"2DAM  "`) |
+| 6 | texto UTF-8, relleno con espacios | Grupo (`"2DAM  "`, `"1DAM  "`, `"2ASIR "`) |
 | 2 | `short` | Módulo: `0`=AD, `1`=DI, `2`=PMDM, `3`=PSP |
 | 2 | `short` | Horas de falta |
 
@@ -137,13 +138,13 @@ Si las faltas superan el **20 %** de las horas del módulo, el estado es **`PERD
 
 ## Volver a empezar desde cero
 
-Para repetir el proceso con datos limpios, borra a mano el contenido de `gestion_academia_2dam/procesados/`, `errores/` e `informes/`. Si no, el generador continuará numerando (semana 3, 4…) y el histórico seguirá acumulando faltas.
+Para repetir el proceso con datos limpios, borra a mano el contenido de `gestion_academica_2dam/procesados/`, `errores/` e `informes/`. Si no, el generador continuará numerando (semana 3, 4…) y el histórico seguirá acumulando faltas.
 
 ## Limitaciones conocidas
 
 - **Opción 4 (Acta Final de Titulación)** sin implementar.
 - El **histórico binario está limitado a los IDs 1001–1010**; cualquier otro ID se ignora en los fichajes.
-- El **generador solo tiene dos juegos de fichajes**: la semana 1 usa los de la semana 1 y cualquier semana posterior reutiliza los de la semana 2. Además escribe siempre el grupo `2DAM` en los fichajes.
+- El **generador solo tiene dos juegos de fichajes**: la semana 1 usa los de la semana 1 y cualquier semana posterior reutiliza los de la semana 2.
 - Procesar el **mismo lote dos veces** suma de nuevo sus faltas en el histórico.
 - La carpeta `logs/` se crea pero todavía no se escribe ningún log.
 

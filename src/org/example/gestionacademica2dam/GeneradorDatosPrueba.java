@@ -11,10 +11,9 @@ import java.util.zip.ZipOutputStream;
 
 public class GeneradorDatosPrueba {
 
-    private static final Path RUTA_RAIZ = Path.of("gestion_academia_2dam");
-
     // Datos de notas que se incluirán en el ZIP
     private static final String[] NOTAS = {
+            "# EXPORTACION AULA VIRTUAL - CENSO 2DAM (10 ALUMNOS) + OTROS GRUPOS",
             "ID|NOMBRE_APELLIDOS|GRUPO|AD|DI|PMDM|PSP",
             "1011|Carlos Ruiz|1DAM|8.0|7.5|6.0|9.0",
             "1001|María José Núñez|2DAM|6.0|7,0|5.0|5,0",
@@ -31,35 +30,40 @@ public class GeneradorDatosPrueba {
             "1012|Elena Soto|2ASIR|9.0|8.5|7.5|8.0"
     };
 
-    // Registros binarios: ID, grupo, módulo y horas
-    private static final int[][] FICHAJES_SEMANA1 = {
-            {1001, 0, 6},
-            {1011, 1, 10},
-            {1002, 2, 22},
-            {1003, 3, 18},
-            {1004, 1, 4},
-            {1005, 0, 12},
-            {1012, 0, 14},
-            {1006, 2, 25},
-            {1007, 3, 2},
-            {1008, 1, 15},
-            {1009, 0, 9},
-            {1010, 3, 16}
+    // Registro de fichaje: ID, grupo, módulo y horas de falta
+    private record Fichaje(int id, String grupo, int modulo, int horas) {
+    }
+
+    // Fichajes de la semana 1 (Anexo II, tabla 2.2)
+    private static final Fichaje[] FICHAJES_SEMANA1 = {
+            new Fichaje(1001, "2DAM", 0, 6),
+            new Fichaje(1011, "1DAM", 1, 10),
+            new Fichaje(1002, "2DAM", 2, 22),
+            new Fichaje(1003, "2DAM", 3, 18),
+            new Fichaje(1004, "2DAM", 1, 4),
+            new Fichaje(1005, "2DAM", 0, 12),
+            new Fichaje(1012, "2ASIR", 0, 14),
+            new Fichaje(1006, "2DAM", 2, 25),
+            new Fichaje(1007, "2DAM", 3, 2),
+            new Fichaje(1008, "2DAM", 1, 15),
+            new Fichaje(1009, "2DAM", 0, 9),
+            new Fichaje(1010, "2DAM", 3, 16)
     };
 
-    private static final int[][] FICHAJES_SEMANA2 = {
-            {1001, 0, 5},
-            {1011, 2, 5},
-            {1002, 1, 6},
-            {1003, 3, 4},
-            {1004, 1, 4},
-            {1005, 0, 15},
-            {1012, 1, 7},
-            {1006, 2, 3},
-            {1007, 3, 2},
-            {1008, 1, 10},
-            {1009, 2, 8},
-            {1010, 3, 2}
+    // Fichajes de la semana 2 y posteriores (Anexo I, sesión 2)
+    private static final Fichaje[] FICHAJES_SEMANA2 = {
+            new Fichaje(1001, "2DAM", 0, 5),
+            new Fichaje(1011, "1DAM", 2, 5),
+            new Fichaje(1002, "2DAM", 1, 6),
+            new Fichaje(1003, "2DAM", 3, 4),
+            new Fichaje(1004, "2DAM", 1, 4),
+            new Fichaje(1005, "2DAM", 0, 15),
+            new Fichaje(1006, "2DAM", 2, 3),
+            new Fichaje(1007, "2DAM", 3, 2),
+            new Fichaje(1008, "2DAM", 1, 10),
+            new Fichaje(1009, "2DAM", 2, 8),
+            new Fichaje(1010, "2DAM", 3, 2),
+            new Fichaje(1012, "2ASIR", 1, 7)
     };
 
     // Genera el siguiente lote semanal
@@ -69,7 +73,7 @@ public class GeneradorDatosPrueba {
 
             int semana = obtenerSiguienteSemana();
 
-            Path rutaPendientes = RUTA_RAIZ.resolve("pendientes");
+            Path rutaPendientes = Rutas.PENDIENTES;
 
             Path rutaZip = rutaPendientes.resolve(
                     "lote_2dam_semana" + semana + ".zip");
@@ -95,7 +99,7 @@ public class GeneradorDatosPrueba {
 
                 zos.putNextEntry(entradaFichajes);
 
-                int[][] fichajes = (semana == 1)
+                Fichaje[] fichajes = (semana == 1)
                         ? FICHAJES_SEMANA1
                         : FICHAJES_SEMANA2;
 
@@ -106,7 +110,7 @@ public class GeneradorDatosPrueba {
                 zos.closeEntry();
             }
             System.out.println("[OK] Lote generado correctamente en:");
-            System.out.println(rutaZip);
+            System.out.println(Rutas.mostrar(rutaZip));
         } catch (IOException e) {
             System.out.println("[ERROR] No se pudo generar el lote.");
             e.printStackTrace();
@@ -115,11 +119,11 @@ public class GeneradorDatosPrueba {
 
     // Calcula la siguiente semana inspeccionando los directorios
     private static int obtenerSiguienteSemana() throws IOException {
-        String[] directorios = {"pendientes", "procesados", "errores"};
+        Path[] directorios = {Rutas.PENDIENTES, Rutas.PROCESADOS, Rutas.ERRORES};
         int semanaMayor = 0;
 
-        for (String directorio : directorios) {
-            Path ruta = RUTA_RAIZ.resolve(directorio);
+        for (Path ruta : directorios) {
+            Files.createDirectories(ruta);
 
             try (var archivos = Files.list(ruta)) {
                 semanaMayor = Math.max(semanaMayor,
@@ -148,26 +152,22 @@ public class GeneradorDatosPrueba {
     }
 
     // Convierte los registros en datos binarios de 14 bytes
-    private static byte[] crearDatosBinarios(int[][] registros)
+    private static byte[] crearDatosBinarios(Fichaje[] registros)
             throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
 
         try (DataOutputStream dos = new DataOutputStream(baos)) {
-            for (int[] registro : registros) {
-                int id = registro[0];
-                int modulo = registro[1];
-                int horas = registro[2];
+            for (Fichaje registro : registros) {
+                dos.writeInt(registro.id());
 
-                dos.writeInt(id);
-
-                // Campo de grupo fijo de 6 bytes
-                byte[] grupo = String.format("%-6s", "2DAM")
+                // Campo de grupo fijo de 6 bytes rellenado con espacios
+                byte[] grupo = String.format("%-6s", registro.grupo())
                         .getBytes(StandardCharsets.UTF_8);
 
                 dos.write(grupo);
 
-                dos.writeShort(modulo);
-                dos.writeShort(horas);
+                dos.writeShort(registro.modulo());
+                dos.writeShort(registro.horas());
             }
         }
         return baos.toByteArray();

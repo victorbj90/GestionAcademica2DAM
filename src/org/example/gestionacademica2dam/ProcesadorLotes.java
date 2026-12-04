@@ -18,26 +18,12 @@ import java.util.zip.ZipInputStream;
 
 public class ProcesadorLotes {
 
-    private static final Path RUTA_RAIZ =
-            Path.of("gestion_academia_2dam");
-
-    private static final Path RUTA_PROCESADOS =
-            RUTA_RAIZ.resolve("procesados");
-
-    private static final Path RUTA_ERRORES =
-            RUTA_RAIZ.resolve("errores");
-
-    private static final Path RUTA_INFORMES =
-            RUTA_RAIZ.resolve("informes");
-
-    private static final Path RUTA_CENSO =
-            RUTA_INFORMES.resolve("calificaciones_2dam.csv");
-
-    private static final Path RUTA_HISTORICO =
-            RUTA_INFORMES.resolve("historico_faltas_2dam.dat");
-
-    private static final Path RUTA_ABSENTISMO =
-            RUTA_INFORMES.resolve("informe_absentismo_2dam.csv");
+    private static final Path RUTA_PROCESADOS = Rutas.PROCESADOS;
+    private static final Path RUTA_ERRORES = Rutas.ERRORES;
+    private static final Path RUTA_INFORMES = Rutas.INFORMES;
+    private static final Path RUTA_CENSO = Rutas.CENSO;
+    private static final Path RUTA_HISTORICO = Rutas.HISTORICO;
+    private static final Path RUTA_ABSENTISMO = Rutas.ABSENTISMO;
 
     private static final int[] HORAS_TOTALES = {
             120, 120, 100, 80
@@ -58,7 +44,7 @@ public class ProcesadorLotes {
             return;
         }
 
-        Path rutaPendientes = RUTA_RAIZ.resolve("pendientes");
+        Path rutaPendientes = Rutas.PENDIENTES;
 
         try (var archivos = Files.list(rutaPendientes)) {
 
@@ -493,7 +479,7 @@ public class ProcesadorLotes {
                 StandardCopyOption.REPLACE_EXISTING);
 
         System.out.println("[INFO] Lote archivado en: "
-                + nuevoDestino);
+                + Rutas.mostrar(nuevoDestino));
     }
 
     // Consulta el expediente académico de un alumno mediante su ID
