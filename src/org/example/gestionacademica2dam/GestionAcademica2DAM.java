@@ -54,20 +54,29 @@ public class GestionAcademica2DAM {
                         break;
 
                     case 3:
-                        System.out.print("Introduce el ID del alumno: ");
-                        int idConsulta = Integer.parseInt(
-                                scanner.hasNextLine() ? scanner.nextLine() : "");
+                        System.out.print("Introduzca el ID del alumno de 2º DAM: ");
+                        String textoId = scanner.hasNextLine()
+                                ? scanner.nextLine().trim() : "";
+
+                        int idConsulta;
+
+                        try {
+                            idConsulta = Integer.parseInt(textoId);
+                        } catch (NumberFormatException e) {
+                            System.out.println("[ERROR] El ID debe ser un número entero.");
+                            break;
+                        }
 
                         try {
                             ProcesadorLotes.consultarExpediente(idConsulta, alumnos);
                         } catch (IOException e) {
-                            System.out.println("[ERROR] No se pudo consultar el expediente.");
-                            System.out.println(e.getMessage());
+                            System.out.println("[ERROR] No se pudo consultar el expediente: "
+                                    + e.getMessage());
                         }
                         break;
 
                     case 4:
-                        System.out.println("[INFO] Emisión del acta pendiente de implementar.");
+                        ActaFinal.emitir(alumnos);
                         break;
 
                     case 0:

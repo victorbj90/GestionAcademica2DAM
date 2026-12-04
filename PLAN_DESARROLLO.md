@@ -72,12 +72,12 @@ Están ordenadas por dependencias. Cada fase termina con una comprobación sacad
 4. Imprimir `Resumen consumo: …`.
 - ✔ Sesión 1: censo, hex del histórico y absentismo idénticos a la pág. 4–5. Sesión 2 con `lote_corrupto.zip` y `lote_vacio.zip`: salida idéntica a la pág. 8, hex acumulado y absentismo idénticos a la pág. 8–9.
 
-### Fase 4 — Opción 3 (expediente)
+### Fase 4 — Opción 3 (expediente) ✅
 - Pregunta: `Introduzca el ID del alumno de 2º DAM: `. Controlar un ID no numérico o que no esté en el censo.
 - Formato: `"  %-4s: Nota = %.2f | Faltas = %d/%3d h (%5.2f%%) [%s]"` con locale `es-ES`, y separadores de 70 guiones.
 - ✔ La salida para el ID 1001 es igual a la de la pág. 5.
 
-### Fase 5 — Opción 4 (Acta Final de Titulación)
+### Fase 5 — Opción 4 (Acta Final de Titulación) ✅
 - Generar `informes/acta_final_2dam.csv` en UTF-8 **con BOM**, con la cabecera `ID;Alumno;AD;DI;PMDM;PSP;Dictamen;Nota_Media`.
 - `TIT` solo si las 4 notas son ≥ 5 **y** ningún módulo pasa del 20 % de faltas; si no, `REP`. `Nota_Media` (media de 4, 2 decimales con coma) solo se rellena en los `TIT`.
 - Si no hay censo o histórico, mostrar un aviso y no generar nada.

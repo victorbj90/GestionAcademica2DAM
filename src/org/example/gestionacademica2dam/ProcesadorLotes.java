@@ -34,11 +34,19 @@ public class ProcesadorLotes {
     private static final Path RUTA_HISTORICO = Rutas.HISTORICO;
     private static final Path RUTA_ABSENTISMO = Rutas.ABSENTISMO;
 
-    private static final int[] HORAS_TOTALES = {
+    // Formato numérico español (coma decimal)
+    static final Locale ES = Locale.forLanguageTag("es-ES");
+
+    // Porcentaje de faltas a partir del cual se pierde la evaluación continua
+    static final double UMBRAL_PERDIDA_EC = 20.0;
+
+    private static final String SEPARADOR = "-".repeat(70);
+
+    static final int[] HORAS_TOTALES = {
             120, 120, 100, 80
     };
 
-    private static final String[] MODULOS = {
+    static final String[] MODULOS = {
             "AD", "DI", "PMDM", "PSP"
     };
 
@@ -491,9 +499,9 @@ public class ProcesadorLotes {
                         }
 
                         double porcentaje =
-                                horasFalta * 100.0 / horasTotales;
+                                porcentajeFaltas(horasFalta, modulo);
 
-                        String estado = porcentaje > 20.0
+                        String estado = pierdeEvaluacionContinua(porcentaje)
                                 ? "PERDIDA_EC" : "NORMAL";
 
                         escritor.write(id + ";");
@@ -533,6 +541,45 @@ public class ProcesadorLotes {
         return nuevoDestino;
     }
 
+    // Lee del histórico las horas de falta de los 4 módulos de un alumno
+    static int[] leerFaltasAlumno(int id) throws IOException {
+
+        int[] faltas = new int[4];
+
+        // Alumnos fuera del histórico: sin faltas registradas
+        if (id < ID_MIN || id > ID_MAX || !Files.exists(RUTA_HISTORICO)) {
+            return faltas;
+        }
+
+        long posicion = (long) (id - ID_MIN) * 12;
+
+        try (RandomAccessFile archivo = new RandomAccessFile(
+                RUTA_HISTORICO.toFile(), "r")) {
+
+            archivo.seek(posicion);
+
+            if (archivo.readInt() != id) {
+                throw new IOException("El ID del histórico no coincide.");
+            }
+
+            for (int modulo = 0; modulo < 4; modulo++) {
+                faltas[modulo] = archivo.readShort();
+            }
+        }
+
+        return faltas;
+    }
+
+    // Porcentaje de faltas sobre las horas totales del módulo
+    static double porcentajeFaltas(int horasFalta, int modulo) {
+        return horasFalta * 100.0 / HORAS_TOTALES[modulo];
+    }
+
+    // Pérdida de evaluación continua si se supera el 20 % de faltas
+    static boolean pierdeEvaluacionContinua(double porcentaje) {
+        return porcentaje > UMBRAL_PERDIDA_EC;
+    }
+
     // Consulta el expediente académico de un alumno mediante su ID
     public static void consultarExpediente(
             int id, Map<Integer, Alumno> alumnos) throws IOException {
@@ -540,7 +587,7 @@ public class ProcesadorLotes {
         Alumno alumno = alumnos.get(id);
 
         if (alumno == null) {
-            System.out.println("[ERROR] No existe ningún alumno con ese ID.");
+            System.out.println("[ERROR] No existe ningún alumno de 2º DAM con el ID " + id + ".");
             return;
         }
 
@@ -550,51 +597,28 @@ public class ProcesadorLotes {
             return;
         }
 
-        // Calculamos la posición del registro del alumno
-        long posicion = (long) (id - 1001) * 12;
+        int[] faltas = leerFaltasAlumno(id);
 
-        try (var archivo = new java.io.RandomAccessFile(
-                RUTA_HISTORICO.toFile(), "r")) {
+        System.out.println(SEPARADOR);
+        System.out.println("  EXPEDIENTE ACADÉMICO (2º DAM)");
+        System.out.println("  ID: " + id + " | Nombre: " + alumno.getNombre());
 
-            archivo.seek(posicion);
+        for (int modulo = 0; modulo < 4; modulo++) {
 
-            int idGuardado = archivo.readInt();
+            double porcentaje = porcentajeFaltas(faltas[modulo], modulo);
 
-            if (idGuardado != id) {
-                throw new IOException("El ID del histórico no coincide.");
-            }
-
-            System.out.println();
-            System.out.println("----------------------------------------------");
-            System.out.println("       EXPEDIENTE ACADÉMICO (2º DAM)");
-            System.out.println("ID: " + id + " | Nombre: " + alumno.getNombre());
-
-            for (int modulo = 0; modulo < 4; modulo++) {
-
-                double nota = alumno.getNotas()[modulo];
-                int horasFalta = archivo.readShort();
-                int horasTotales = HORAS_TOTALES[modulo];
-
-                double porcentaje =
-                        horasFalta * 100.0 / horasTotales;
-
-                String estado = porcentaje > 20.0
-                        ? "PERDIDA_EC" : "NORMAL";
-
-                System.out.printf(
-                        Locale.forLanguageTag("es-ES"),
-                        "%-5s: Nota = %.2f | Faltas = %d/%d h (%.2f%%) [%s]%n",
-                        MODULOS[modulo],
-                        nota,
-                        horasFalta,
-                        horasTotales,
-                        porcentaje,
-                        estado
-                );
-            }
-
-            System.out.println("----------------------------------------------");
+            System.out.printf(
+                    ES,
+                    "  %-4s: Nota = %.2f | Faltas = %d/%3d h (%5.2f%%) [%s]%n",
+                    MODULOS[modulo],
+                    alumno.getNotas()[modulo],
+                    faltas[modulo],
+                    HORAS_TOTALES[modulo],
+                    porcentaje,
+                    pierdeEvaluacionContinua(porcentaje) ? "PERDIDA_EC" : "NORMAL");
         }
+
+        System.out.println(SEPARADOR);
     }
 
     // Carga el censo de alumnos desde el fichero CSV

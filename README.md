@@ -54,11 +54,11 @@ java -cp out org.example.gestionacademica2dam.GestionAcademica2DAM
 |---|---|
 | **1** | Genera el siguiente lote de prueba `lote_2dam_semanaN.zip` en `pendientes/`. El número de semana se calcula buscando el mayor `N` existente en `pendientes/`, `procesados/` y `errores/`. |
 | **2** | Procesa los `.zip` de `pendientes/` por orden de nombre. Cada lote se valida entero en memoria antes de tocar el histórico: si es válido se acumulan sus faltas y va a `procesados/`; si no (vacío, corrupto, sin entradas, datos incorrectos) va a `errores/` sin modificar nada. Al final se regeneran una vez el censo y el informe de absentismo y se muestra `Resumen consumo: X lote(s) procesado(s) \| Y lote(s) movido(s) a /errores/.` |
-| **3** | Pide un ID y muestra el expediente: nota y faltas por módulo, porcentaje y estado. |
-| **4** | *Pendiente de implementar* (solo muestra un aviso). |
+| **3** | Pide un ID de 2º DAM y muestra el expediente: nota y faltas por módulo (leídas del histórico con acceso aleatorio), porcentaje y estado `NORMAL`/`PERDIDA_EC`. |
+| **4** | Emite `informes/acta_final_2dam.csv` con el dictamen de cada alumno: `TIT` si aprueba los 4 módulos (nota ≥ 5) **y** no supera el 20 % de faltas en ninguno; si no, `REP`. La nota media solo se rellena para `TIT`. |
 | **0** | Salir. |
 
-Flujo típico: **1 → 2 → 3**. El censo se carga al arrancar y se recarga automáticamente después de cada procesamiento (opción 2).
+Flujo típico: **1 → 2 → 3 → 4**. El censo se carga al arrancar y se recarga automáticamente después de cada procesamiento (opción 2).
 
 ## Estructura del proyecto
 
@@ -68,6 +68,7 @@ GestionAcademica2DAM/
 │   ├── GestionAcademica2DAM.java   # main: crea carpetas, carga el censo y muestra el menú
 │   ├── GeneradorDatosPrueba.java   # genera lotes ZIP de prueba (semana 1 y semana 2)
 │   ├── ProcesadorLotes.java        # lee ZIP, valida, genera informes, consulta expedientes
+│   ├── ActaFinal.java              # emite el Acta Final de Titulación (opción 4)
 │   ├── Rutas.java                  # rutas centralizadas de carpetas y ficheros
 │   └── Alumno.java                 # modelo: id, nombre y 4 notas
 └── gestion_academica_2dam/          # datos de trabajo (se crea al arrancar)
@@ -125,6 +126,7 @@ Se ignoran los registros de otros grupos y los IDs fuera del rango 1001–1010.
 | `calificaciones_2dam.csv` | CSV `;`, UTF-8, decimales con coma | Censo de alumnos de 2DAM ordenado por ID: `ID;Alumno;AD;DI;PMDM;PSP`. Se **sobrescribe** con cada lote. |
 | `historico_faltas_2dam.dat` | Binario, 120 bytes | 10 registros fijos de 12 bytes (IDs 1001–1010): `int` ID + 4 `short` con las horas de falta acumuladas por módulo. Se accede con `RandomAccessFile` en la posición `(id - 1001) * 12`. **Acumula** entre lotes. |
 | `informe_absentismo_2dam.csv` | CSV `;`, UTF-8 con BOM (para Excel) | Una fila por alumno y módulo con faltas: `ID;Alumno;Modulo;Horas_Totales;Horas_Falta;Porcentaje;Estado`. |
+| `acta_final_2dam.csv` | CSV `;`, UTF-8 con BOM (para Excel) | Acta de todos los alumnos ordenada por ID: `ID;Alumno;AD;DI;PMDM;PSP;Dictamen;Nota_Media`. Se regenera cada vez que se usa la opción 4. |
 
 ### Reglas de absentismo
 
@@ -142,7 +144,6 @@ Para repetir el proceso con datos limpios, borra a mano el contenido de `gestion
 
 ## Limitaciones conocidas
 
-- **Opción 4 (Acta Final de Titulación)** sin implementar.
 - El **histórico binario está limitado a los IDs 1001–1010**; cualquier otro ID se ignora en los fichajes.
 - El **generador solo tiene dos juegos de fichajes**: la semana 1 usa los de la semana 1 y cualquier semana posterior reutiliza los de la semana 2.
 - Procesar el **mismo lote dos veces** suma de nuevo sus faltas en el histórico.
