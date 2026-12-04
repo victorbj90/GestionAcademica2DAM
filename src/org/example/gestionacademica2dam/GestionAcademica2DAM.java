@@ -56,6 +56,13 @@ public class GestionAcademica2DAM {
 
                     case 2:
                         ProcesadorLotes.procesarLotes();
+
+                        // Recargamos el censo para que la consulta vea los datos nuevos
+                        try {
+                            alumnos = ProcesadorLotes.cargarCenso();
+                        } catch (IOException e) {
+                            System.out.println("[ERROR] No se pudo recargar el censo de alumnos.");
+                        }
                         break;
 
                     case 3:
