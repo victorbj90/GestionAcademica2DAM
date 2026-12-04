@@ -41,14 +41,20 @@ java -cp out org.example.gestionacademica2dam.GestionAcademica2DAM
 ======================================================================
   MOTOR ETL ACADÉMICO 2º DAM - GESTIÓN DE NOTAS Y ASISTENCIA
 ======================================================================
-[ESTADO] Lotes .zip pendientes en /pendientes/: N | Censo consolidado: SÍ/NO
+[NIO.2] Estructura verificada en: gestion_academica_2dam/
+[ESTADO] Lotes .zip pendientes en /pendientes/: 0 | Censo consolidado: NO
 ----------------------------------------------------------------------
+  MENÚ PRINCIPAL
   1. Generar lote de prueba (GeneradorDatosPrueba)
   2. Consumir y procesar lotes de /pendientes/
   3. Consultar expediente de alumno (por ID)
   4. Emitir Acta Final de Titulación
   0. Salir
+----------------------------------------------------------------------
+Seleccione una opción:
 ```
+
+La cabecera y la línea `[NIO.2]` salen solo al arrancar; la línea `[ESTADO]` y el menú se repiten después de cada opción.
 
 | Opción | Qué hace |
 |---|---|
@@ -156,9 +162,16 @@ Horas totales por módulo:
 
 Si las faltas superan el **20 %** de las horas del módulo, el estado es **`PERDIDA_EC`** (pérdida de evaluación continua); si no, **`NORMAL`**.
 
-## Volver a empezar desde cero
+## Reproducir la simulación del Anexo I
 
-Para repetir el proceso con datos limpios, borra a mano el contenido de `gestion_academica_2dam/procesados/`, `errores/` e `informes/`. Si no, el generador continuará numerando (semana 3, 4…) y el histórico seguirá acumulando faltas.
+1. Parte de una carpeta limpia: borra `gestion_academica_2dam/` entera (es un dato generado).
+2. **Sesión 1:** arranca y ejecuta `1`, `2`, `3` (ID `1001`), `4` y `0`.
+3. **Sesión 2:** vuelve a arrancar (el censo sale como `SÍ`) y ejecuta `1`. Antes de la opción `2`, copia a mano en `pendientes/` dos lotes defectuosos:
+   - `lote_vacio.zip`: un fichero de 0 bytes.
+   - `lote_corrupto.zip`: un ZIP con `volcado_notas_bruto.txt` y un `fichajes_bruto.dat` cuyo tamaño no sea múltiplo de 14.
+4. Ejecuta `2` y `0`. Al terminar, `procesados/` tiene las semanas 1 y 2, `errores/` los dos lotes defectuosos, y los ficheros de `informes/` y `logs/` coinciden con los del Anexo I.
+
+Si no borras la carpeta, el generador seguirá numerando (semana 3, 4…) y el histórico seguirá acumulando faltas.
 
 ## Limitaciones conocidas
 

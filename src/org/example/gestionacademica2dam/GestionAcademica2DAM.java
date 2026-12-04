@@ -1,9 +1,9 @@
-
 package org.example.gestionacademica2dam;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Scanner;
 import java.util.stream.Stream;
@@ -13,19 +13,28 @@ public class GestionAcademica2DAM {
     // Ruta del censo consolidado
     private static final Path RUTA_CENSO = Rutas.CENSO;
 
-    public static void main(String[] args) {
-        crearEstructura();
+    private static final String LINEA_DOBLE = "=".repeat(70);
+    private static final String LINEA_SIMPLE = "-".repeat(70);
 
+    public static void main(String[] args) {
+
+        // Paso 0.1: estructura de carpetas con NIO.2
+        String estadoEstructura = crearEstructura();
+
+        // Paso 0.2: censo en RAM (vacío si todavía no existe el CSV)
         Map<Integer, Alumno> alumnos;
 
         try {
             alumnos = ProcesadorLotes.cargarCenso();
-        } catch (IOException e) {
+        } catch (IOException | NumberFormatException e) {
             System.out.println("[ERROR] No se pudo cargar el censo de alumnos.");
-            alumnos = new java.util.LinkedHashMap<>();
+            alumnos = new LinkedHashMap<>();
         }
-        // Logs en /logs/ e hilo demonio de vigilancia
+        // Paso 0.3: logs en /logs/ e hilo demonio de vigilancia
         RegistroEtl.iniciar();
+
+        // Paso 0.4: cabecera y menú principal
+        mostrarCabecera(estadoEstructura);
 
         Scanner scanner = new Scanner(System.in);
         int opcion;
@@ -33,7 +42,7 @@ public class GestionAcademica2DAM {
         do {
             mostrarMenu();
 
-            System.out.print("  Seleccione una opción: ");
+            System.out.print("Seleccione una opción: ");
             // Si se cierra la entrada estándar, salimos como con la opción 0
             String entrada = scanner.hasNextLine() ? scanner.nextLine() : "0";
 
@@ -99,8 +108,8 @@ public class GestionAcademica2DAM {
         scanner.close();
     }
 
-    // Crea la carpeta raíz y sus subdirectorios
-    private static void crearEstructura() {
+    // Crea la carpeta raíz y sus subdirectorios y devuelve la línea de estado
+    private static String crearEstructura() {
 
         try {
             Files.createDirectories(Rutas.RAIZ);
@@ -109,35 +118,39 @@ public class GestionAcademica2DAM {
                 Files.createDirectories(carpeta);
             }
 
-            System.out.println("[NIO.2] Estructura verificada en: "
-                    + Rutas.mostrar(Rutas.RAIZ) + "/");
+            return "[NIO.2] Estructura verificada en: "
+                    + Rutas.mostrar(Rutas.RAIZ) + "/";
+
         } catch (IOException e) {
-            System.out.println("[ERROR] No se pudo crear la estructura de carpetas.");
-            e.printStackTrace();
+            return "[ERROR] No se pudo crear la estructura de carpetas: "
+                    + e.getMessage();
         }
     }
 
-    // Muestra el menú principal y el estado del sistema
+    // Cabecera que se muestra una sola vez, al arrancar
+    private static void mostrarCabecera(String estadoEstructura) {
+        System.out.println(LINEA_DOBLE);
+        System.out.println("  MOTOR ETL ACADÉMICO 2º DAM - GESTIÓN DE NOTAS Y ASISTENCIA");
+        System.out.println(LINEA_DOBLE);
+        System.out.println(estadoEstructura);
+    }
+
+    // Muestra el estado del sistema y el menú principal
     private static void mostrarMenu() {
 
-        int lotesPendientes = contarLotesPendientes();
+        System.out.println("[ESTADO] Lotes .zip pendientes en /pendientes/: "
+                + contarLotesPendientes()
+                + " | Censo consolidado: "
+                + (Files.exists(RUTA_CENSO) ? "SÍ" : "NO"));
 
-        boolean censoExiste = Files.exists(RUTA_CENSO);
-
-        System.out.println("\n======================================================================\n" +
-                             "  MOTOR ETL ACADÉMICO 2º DAM - GESTIÓN DE NOTAS Y ASISTENCIA           \n" +
-                             "======================================================================\n" +
-                             "[ESTADO] Lotes .zip pendientes en /pendientes/: \n" +
-                             "  " + lotesPendientes + " | Censo consolidado: \n" +
-                             "  " + (censoExiste ? "SÍ" : "NO"));
-        System.out.println("----------------------------------------------------------------------\n" +
-                           "  MENÚ PRINCIPAL\n" +
-                           "  1. Generar lote de prueba (GeneradorDatosPrueba)\n" +
-                           "  2. Consumir y procesar lotes de /pendientes/\n" +
-                           "  3. Consultar expediente de alumno (por ID)\n" +
-                           "  4. Emitir Acta Final de Titulación\n" +
-                           "  0. Salir\n" +
-                           "----------------------------------------------------------------------");
+        System.out.println(LINEA_SIMPLE);
+        System.out.println("  MENÚ PRINCIPAL");
+        System.out.println("  1. Generar lote de prueba (GeneradorDatosPrueba)");
+        System.out.println("  2. Consumir y procesar lotes de /pendientes/");
+        System.out.println("  3. Consultar expediente de alumno (por ID)");
+        System.out.println("  4. Emitir Acta Final de Titulación");
+        System.out.println("  0. Salir");
+        System.out.println(LINEA_SIMPLE);
     }
 
     // Cuenta los archivos ZIP de la carpeta pendientes
@@ -147,7 +160,7 @@ public class GestionAcademica2DAM {
         try (Stream<Path> archivos = Files.list(rutaPendientes)) {
             return (int) archivos
                     .filter(Files::isRegularFile)
-                    .filter(archivo -> archivo.toString().toLowerCase().endsWith(".zip"))
+                    .filter(archivo -> archivo.getFileName().toString().toLowerCase().endsWith(".zip"))
                     .count();
 
         } catch (IOException e) {

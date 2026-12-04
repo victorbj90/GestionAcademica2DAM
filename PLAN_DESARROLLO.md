@@ -14,7 +14,9 @@ Además, la salida de consola debe ser la misma que la del PDF.
 
 ---
 
-## Estado actual frente a lo que pide la práctica
+> **✅ Completado (4 de diciembre de 2026).** Se ha simulado las sesiones 1 y 2 en una carpeta limpia y las 29 comprobaciones coinciden con el PDF: consola, censo, hex del histórico en ambas sesiones, informes de absentismo, acta final, carpetas, los tres logs y ausencia de `.lck`. La tabla siguiente es el análisis inicial, antes del desarrollo.
+
+## Estado inicial frente a lo que pide la práctica
 
 | Requisito (PDF) | Estado | Comentario |
 |---|---|---|
@@ -98,11 +100,11 @@ Están ordenadas por dependencias. Cada fase termina con una comprobación sacad
 - Opción 0: `shutdownNow()`, cerrar los handlers e imprimir `[LOG] Hilo demonio detenido y manejadores de log cerrados.`
 - ✔ Tras el Paso 0 existen los 3 logs. Tras la sesión 2 el contenido es como el de la pág. 9. Al salir no queda ningún `.lck` en `logs/`.
 
-### Fase 7 — Fidelidad de consola
+### Fase 7 — Fidelidad de consola ✅
 - Cabecera → `[NIO.2] …` (solo al arrancar) → `[ESTADO] Lotes .zip pendientes en /pendientes/: N | Censo consolidado: SÍ/NO` en **una línea** → menú.
 - Revisar cada mensaje `[OK]`/`[ERROR]` comparándolo con el Anexo I.
 
-### Fase 8 — Prueba completa y documentación
+### Fase 8 — Prueba completa y documentación ✅
 - Simular las 2 sesiones en una carpeta temporal. Crear a mano `lote_corrupto.zip` (binario de 142 B, que no es múltiplo de 14) y `lote_vacio.zip` (0 B) para la sesión 2.
 - Comparar los ficheros con el PDF (hexdump del histórico incluido).
 - Actualizar `README.md`: nombre de la carpeta, logs, hilo demonio, opción 4 y limitaciones resueltas.
