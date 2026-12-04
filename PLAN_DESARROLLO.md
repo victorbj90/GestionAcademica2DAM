@@ -14,7 +14,7 @@ Además, la salida de consola debe ser la misma que la del PDF.
 
 ---
 
-> **✅ Completado (4 de diciembre de 2026).** Se ha simulado las sesiones 1 y 2 en una carpeta limpia y las 29 comprobaciones coinciden con el PDF: consola, censo, hex del histórico en ambas sesiones, informes de absentismo, acta final, carpetas, los tres logs y ausencia de `.lck`. La tabla siguiente es el análisis inicial, antes del desarrollo.
+> **✅ Completado (4 de diciembre de 2026).** Se han simulado las sesiones 1 y 2 en una carpeta limpia y las 29 comprobaciones coinciden con el PDF: consola, censo, hex del histórico en ambas sesiones, informes de absentismo, acta final, carpetas, los tres logs y ausencia de `.lck`. La tabla siguiente es el análisis inicial, antes del desarrollo.
 
 ## Estado inicial frente a lo que pide la práctica
 
