@@ -1,19 +1,28 @@
 
 package org.example.gestionacademica2dam;
 
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Locale;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 
 public class ProcesadorLotes {
@@ -33,9 +42,34 @@ public class ProcesadorLotes {
             "AD", "DI", "PMDM", "PSP"
     };
 
-    // Busca los ZIP pendientes y los inspecciona
+    // Tamaño fijo de cada registro de fichajes_bruto.dat
+    private static final int BYTES_REGISTRO = 14;
+
+    // Rango de IDs del histórico binario (10 alumnos de 2DAM)
+    private static final int ID_MIN = 1001;
+    private static final int ID_MAX = 1010;
+
+    // Error de validación de un lote: el mensaje se muestra tal cual
+    private static class LoteInvalidoException extends Exception {
+        LoteInvalidoException(String mensaje) {
+            super(mensaje);
+        }
+    }
+
+    // Fichaje ya validado de un alumno de 2DAM
+    private record Falta(int id, int modulo, int horas) {
+    }
+
+    // Contenido de un lote ya leído y validado en memoria
+    private record LoteValidado(Map<Integer, Alumno> alumnos,
+                                List<Falta> faltas,
+                                int descartados) {
+    }
+
+    // Consume todos los ZIP de /pendientes/ por orden de nombre
     public static void procesarLotes() {
         try {
+            Files.createDirectories(Rutas.PENDIENTES);
             Files.createDirectories(RUTA_PROCESADOS);
             Files.createDirectories(RUTA_ERRORES);
         } catch (IOException e) {
@@ -44,38 +78,120 @@ public class ProcesadorLotes {
             return;
         }
 
-        Path rutaPendientes = Rutas.PENDIENTES;
+        List<Path> lotes;
 
-        try (var archivos = Files.list(rutaPendientes)) {
-
-            var lotes = archivos
+        try (Stream<Path> archivos = Files.list(Rutas.PENDIENTES)) {
+            lotes = archivos
                     .filter(Files::isRegularFile)
-                    .filter(archivo -> archivo.toString()
+                    .filter(archivo -> archivo.getFileName().toString()
                             .toLowerCase().endsWith(".zip"))
+                    .sorted(Comparator.comparing(
+                            archivo -> archivo.getFileName().toString()))
                     .toList();
-
-            if (lotes.isEmpty()) {
-                System.out.println("[INFO] No hay lotes pendientes.");
-                return;
-            }
-
-            for (Path lote : lotes) {
-                inspeccionarLote(lote);
-            }
-
         } catch (IOException e) {
-
             System.out.println("[ERROR] No se pudieron consultar los lotes.");
-            e.printStackTrace();
+            return;
+        }
+
+        if (lotes.isEmpty()) {
+            System.out.println("[INFO] No hay lotes pendientes en /pendientes/.");
+            return;
+        }
+
+        // Partimos del censo ya consolidado para no perder alumnos
+        Map<Integer, Alumno> censo;
+
+        try {
+            censo = cargarCenso();
+        } catch (IOException | NumberFormatException e) {
+            censo = new LinkedHashMap<>();
+        }
+
+        int procesados = 0;
+        int enErrores = 0;
+
+        for (Path lote : lotes) {
+            String nombre = lote.getFileName().toString();
+
+            try {
+                // 1. Leemos y validamos todo el lote en memoria
+                LoteValidado datos = leerLote(lote);
+
+                // 2. Solo si es válido, acumulamos sus faltas en el histórico
+                inicializarHistorico();
+                acumularFaltas(datos.faltas());
+                censo.putAll(datos.alumnos());
+
+                System.out.println("[OK] Lote procesado: " + nombre
+                        + " (Registros de otros grupos descartados: "
+                        + datos.descartados() + ")");
+
+                Path destino = moverLote(lote, RUTA_PROCESADOS);
+                System.out.println("[OK] Lote archivado en: "
+                        + Rutas.mostrar(destino));
+                procesados++;
+
+            } catch (LoteInvalidoException e) {
+                System.out.println("[ERROR] " + e.getMessage()
+                        + ", movido a /errores/: " + nombre);
+                enErrores += enviarAErrores(lote);
+
+            } catch (IOException e) {
+                System.out.println("[ERROR] No se pudo procesar el lote ("
+                        + e.getMessage() + "), movido a /errores/: " + nombre);
+                enErrores += enviarAErrores(lote);
+            }
+        }
+
+        // Los informes se regeneran una sola vez, al final del consumo
+        if (procesados > 0) {
+            try {
+                guardarCenso(censo);
+                System.out.println("[OK] Censo consolidado guardado en: "
+                        + Rutas.mostrar(RUTA_CENSO));
+
+                System.out.println("[OK] Histórico binario actualizado (in-place): "
+                        + Rutas.mostrar(RUTA_HISTORICO));
+
+                generarInformeAbsentismo(censo);
+                System.out.println("[OK] Informe de asistencia generado: "
+                        + Rutas.mostrar(RUTA_ABSENTISMO));
+
+            } catch (IOException e) {
+                System.out.println("[ERROR] No se pudieron generar los informes: "
+                        + e.getMessage());
+            }
+        }
+
+        System.out.println("Resumen consumo: " + procesados
+                + " lote(s) procesado(s) | " + enErrores
+                + " lote(s) movido(s) a /errores/.");
+    }
+
+    // Mueve un lote defectuoso a /errores/ y devuelve 1 si se ha movido
+    private static int enviarAErrores(Path lote) {
+        try {
+            moverLote(lote, RUTA_ERRORES);
+            return 1;
+        } catch (IOException e) {
+            System.out.println("[ERROR] No se pudo mover a /errores/: "
+                    + lote.getFileName());
+            return 0;
         }
     }
 
-    // Lee las entradas internas de un ZIP
-    private static void inspeccionarLote(Path lote) {
+    // Lee un ZIP completo y valida sus dos entradas sin tocar el disco
+    private static LoteValidado leerLote(Path lote)
+            throws IOException, LoteInvalidoException {
+
+        if (Files.size(lote) == 0) {
+            throw new LoteInvalidoException("Lote vacío (0 bytes)");
+        }
 
         byte[] notas = null;
         byte[] fichajes = null;
 
+        // El flujo del ZIP se cierra aquí, antes de mover el fichero
         try (ZipInputStream zis = new ZipInputStream(
                 Files.newInputStream(lote))) {
 
@@ -84,99 +200,56 @@ public class ProcesadorLotes {
             while ((entrada = zis.getNextEntry()) != null) {
 
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-                byte[] buffer = new byte[1024];
+                byte[] buffer = new byte[4096];
                 int bytesLeidos;
 
                 while ((bytesLeidos = zis.read(buffer)) != -1) {
                     baos.write(buffer, 0, bytesLeidos);
                 }
 
-                String nombreEntrada = entrada.getName();
-
-                if (nombreEntrada.equals("volcado_notas_bruto.txt")) {
+                if (entrada.getName().equals("volcado_notas_bruto.txt")) {
                     notas = baos.toByteArray();
-                }
-
-                if (nombreEntrada.equals("fichajes_bruto.dat")) {
+                } else if (entrada.getName().equals("fichajes_bruto.dat")) {
                     fichajes = baos.toByteArray();
                 }
 
                 zis.closeEntry();
             }
-
-            // Comprobamos que el ZIP contiene ambas entradas
-            if (notas == null || fichajes == null) {
-                throw new IOException("Faltan entradas obligatorias en el ZIP.");
-            }
-
-            // Comprobamos que el fichero binario no está vacío
-            if (fichajes.length == 0) {
-                throw new IOException("El fichero binario está vacío.");
-            }
-
-            // Cada registro binario ocupa 14 bytes
-            if (fichajes.length % 14 != 0) {
-                throw new IOException(
-                        "El fichero binario no es múltiplo de 14 bytes.");
-            }
-
-            // Leemos las notas y creamos el censo de alumnos
-            Map<Integer, Alumno> alumnos = leerNotas(notas);
-
-            // Guardamos el censo en el fichero CSV
-            guardarCenso(alumnos);
-            // Procesamos los fichajes binarios del lote
-            procesarFichajes(fichajes);
-            // Generamos el informe de absentismo
-            generarInformeAbsentismo(alumnos);
-
-            System.out.println();
-            System.out.println("[OK] ZIP validado: "
-                    + lote.getFileName());
-
-            System.out.println("[INFO] Bytes de notas: "
-                    + notas.length);
-
-            System.out.println("[INFO] Bytes de fichajes: "
-                    + fichajes.length);
-
-            System.out.println("[INFO] Registros binarios encontrados: "
-                    + fichajes.length / 14);
-
-            System.out.println("[INFO] Texto de notas leído correctamente.");
-
-// Archivamos el ZIP después de procesarlo correctamente
-            moverLote(lote, RUTA_PROCESADOS);
-
-        } catch (IOException e) {
-
-            System.out.println("[ERROR] No se pudo procesar el lote: "
-                    + lote.getFileName());
-
-            System.out.println("[ERROR] " + e.getMessage());
-
-            try {
-                // Enviamos el ZIP defectuoso a la carpeta de errores
-                moverLote(lote, RUTA_ERRORES);
-
-            } catch (IOException errorMovimiento) {
-                System.out.println(
-                        "[ERROR] No se pudo mover el lote a errores.");
-            }
+        } catch (ZipException e) {
+            throw new LoteInvalidoException("ZIP ilegible o dañado");
         }
+
+        if (notas == null || fichajes == null) {
+            throw new LoteInvalidoException(
+                    "Faltan entradas obligatorias en el ZIP");
+        }
+
+        if (fichajes.length == 0) {
+            throw new LoteInvalidoException(
+                    "fichajes_bruto.dat vacío (0 bytes)");
+        }
+
+        if (fichajes.length % BYTES_REGISTRO != 0) {
+            throw new LoteInvalidoException(
+                    "fichajes_bruto.dat corrupto (no múltiplo de 14 B)");
+        }
+
+        Map<Integer, Alumno> alumnos = leerNotas(notas);
+
+        List<Falta> faltas = new ArrayList<>();
+        int descartados = leerFichajes(fichajes, faltas);
+
+        return new LoteValidado(alumnos, faltas, descartados);
     }
 
     // Interpreta las notas del fichero de texto y crea el censo de alumnos
     private static Map<Integer, Alumno> leerNotas(byte[] datos)
-            throws IOException {
+            throws IOException, LoteInvalidoException {
 
         Map<Integer, Alumno> alumnos = new LinkedHashMap<>();
 
-        try (var lector = new java.io.BufferedReader(
-                new java.io.InputStreamReader(
-                        new ByteArrayInputStream(datos),
-                        StandardCharsets.UTF_8))) {
+        try (var lector = new BufferedReader(new InputStreamReader(
+                new ByteArrayInputStream(datos), StandardCharsets.UTF_8))) {
 
             String linea;
 
@@ -194,19 +267,17 @@ public class ProcesadorLotes {
                 String[] campos = linea.split("\\|", -1);
 
                 if (campos.length != 7) {
-                    throw new IOException(
-                            "Una línea de notas tiene un formato incorrecto.");
+                    throw new LoteInvalidoException(
+                            "volcado_notas_bruto.txt con formato incorrecto");
+                }
+
+                // Solo incorporamos alumnos de 2DAM
+                if (!"2DAM".equals(campos[2].trim())) {
+                    continue;
                 }
 
                 int id = Integer.parseInt(campos[0].trim());
                 String nombre = campos[1].trim();
-                String grupo = campos[2].trim();
-
-                // Solo incorporamos alumnos de 2DAM
-                if (!grupo.equals("2DAM")) {
-                    continue;
-                }
-
                 double[] notasAlumno = new double[4];
 
                 for (int i = 0; i < 4; i++) {
@@ -214,24 +285,63 @@ public class ProcesadorLotes {
                     String nota = campos[i + 3].trim();
 
                     // Un guion equivale a una nota de cero
-                    if (nota.equals("-")) {
-                        notasAlumno[i] = 0.0;
-                    } else {
-                        notasAlumno[i] = Double.parseDouble(
-                                nota.replace(',', '.'));
-                    }
+                    notasAlumno[i] = nota.equals("-")
+                            ? 0.0
+                            : Double.parseDouble(nota.replace(',', '.'));
                 }
 
-                // Si el ID ya existe, se sustituyen sus notas anteriores
+                // Si el ID ya existe, prevalece la última línea
                 alumnos.put(id, new Alumno(id, nombre, notasAlumno));
             }
 
         } catch (NumberFormatException e) {
-            throw new IOException(
-                    "Se ha encontrado un dato numérico incorrecto en las notas.", e);
+            throw new LoteInvalidoException(
+                    "volcado_notas_bruto.txt con un dato numérico incorrecto");
         }
 
         return alumnos;
+    }
+
+    // Lee los registros binarios: guarda las faltas de 2DAM y
+    // devuelve cuántos registros de otros grupos se han descartado
+    private static int leerFichajes(byte[] datos, List<Falta> faltas)
+            throws IOException, LoteInvalidoException {
+
+        int descartados = 0;
+
+        try (DataInputStream entrada = new DataInputStream(
+                new ByteArrayInputStream(datos))) {
+
+            for (int i = 0; i < datos.length / BYTES_REGISTRO; i++) {
+
+                int id = entrada.readInt();
+
+                // El grupo ocupa exactamente 6 bytes
+                byte[] grupoBytes = new byte[6];
+                entrada.readFully(grupoBytes);
+                String grupo = new String(grupoBytes, StandardCharsets.UTF_8).trim();
+
+                int modulo = entrada.readShort();
+                int horas = entrada.readShort();
+
+                if (!"2DAM".equals(grupo)) {
+                    descartados++;
+                    continue;
+                }
+
+                if (modulo < 0 || modulo > 3 || horas < 0) {
+                    throw new LoteInvalidoException(
+                            "fichajes_bruto.dat con un registro incorrecto");
+                }
+
+                // Solo los IDs del histórico (1001-1010)
+                if (id >= ID_MIN && id <= ID_MAX) {
+                    faltas.add(new Falta(id, modulo, horas));
+                }
+            }
+        }
+
+        return descartados;
     }
 
     // Guarda las notas de los alumnos en un fichero CSV
@@ -266,7 +376,6 @@ public class ProcesadorLotes {
             }
         }
 
-        System.out.println("[OK] Censo de alumnos guardado correctamente.");
     }
 
     // Crea el histórico binario con los 10 alumnos si todavía no existe
@@ -280,13 +389,13 @@ public class ProcesadorLotes {
             return;
         }
 
-        try (var archivo = new java.io.RandomAccessFile(
+        try (RandomAccessFile archivo = new RandomAccessFile(
                 RUTA_HISTORICO.toFile(), "rw")) {
 
             archivo.setLength(0);
 
             // Cada alumno ocupa 12 bytes: 4 del ID y 8 de las faltas
-            for (int id = 1001; id <= 1010; id++) {
+            for (int id = ID_MIN; id <= ID_MAX; id++) {
 
                 archivo.writeInt(id);
 
@@ -296,100 +405,39 @@ public class ProcesadorLotes {
                 }
             }
         }
-
-        System.out.println("[OK] Histórico binario inicializado (120 bytes).");
     }
 
-    // Acumula las horas de falta de un alumno en el módulo correspondiente
-    private static void acumularFalta(int id, int modulo, int horas)
-            throws IOException {
+    // Suma in-place las horas de falta en el histórico binario
+    private static void acumularFaltas(List<Falta> faltas) throws IOException {
 
-        // Comprobamos que el ID pertenece al censo de 2DAM
-        if (id < 1001 || id > 1010) {
-            return;
-        }
-
-        // Comprobamos que el módulo sea válido
-        if (modulo < 0 || modulo > 3) {
-            throw new IOException("Código de módulo incorrecto.");
-        }
-
-        // Calculamos la posición del registro del alumno
-        long posicion = (long) (id - 1001) * 12;
-
-        try (var archivo = new java.io.RandomAccessFile(
+        try (RandomAccessFile archivo = new RandomAccessFile(
                 RUTA_HISTORICO.toFile(), "rw")) {
 
-            archivo.seek(posicion);
+            for (Falta falta : faltas) {
 
-            // Leemos el ID almacenado para comprobar el registro
-            int idGuardado = archivo.readInt();
+                // Posición del registro del alumno
+                long posicion = (long) (falta.id() - ID_MIN) * 12;
 
-            if (idGuardado != id) {
-                throw new IOException("El ID del histórico no coincide.");
-            }
+                archivo.seek(posicion);
 
-            // Nos situamos en las horas del módulo correspondiente
-            archivo.seek(posicion + 4 + modulo * 2L);
-
-            short horasActuales = archivo.readShort();
-            int nuevoTotal = horasActuales + horas;
-
-            if (nuevoTotal > Short.MAX_VALUE) {
-                throw new IOException("Se ha superado el máximo de horas.");
-            }
-
-            archivo.seek(posicion + 4 + modulo * 2L);
-            archivo.writeShort(nuevoTotal);
-        }
-    }
-
-    // Lee los fichajes binarios y acumula las faltas de los alumnos de 2DAM
-    private static void procesarFichajes(byte[] datos) throws IOException {
-
-        // Comprobamos que el tamaño sea múltiplo de 14 bytes
-        if (datos.length == 0 || datos.length % 14 != 0) {
-            throw new IOException(
-                    "El fichero de fichajes tiene un tamaño incorrecto.");
-        }
-
-        // Preparamos el histórico antes de acumular las faltas
-        inicializarHistorico();
-
-        try (DataInputStream entrada = new DataInputStream(
-                new ByteArrayInputStream(datos))) {
-
-            while (entrada.available() > 0) {
-
-                int id = entrada.readInt();
-
-                // El grupo ocupa exactamente 6 bytes
-                byte[] grupoBytes = new byte[6];
-                entrada.readFully(grupoBytes);
-
-                String grupo = new String(
-                        grupoBytes, StandardCharsets.UTF_8).trim();
-
-                int modulo = entrada.readShort();
-                int horas = entrada.readShort();
-
-                // Solo procesamos registros de 2DAM
-                if (!grupo.equals("2DAM")) {
-                    continue;
+                if (archivo.readInt() != falta.id()) {
+                    throw new IOException("El ID del histórico no coincide.");
                 }
 
-                // Comprobamos los datos del registro
-                if (modulo < 0 || modulo > 3 || horas < 0) {
-                    throw new IOException(
-                            "Se ha encontrado un registro de fichajes incorrecto.");
+                // Nos situamos en las horas del módulo correspondiente
+                long posicionModulo = posicion + 4 + falta.modulo() * 2L;
+
+                archivo.seek(posicionModulo);
+                int nuevoTotal = archivo.readShort() + falta.horas();
+
+                if (nuevoTotal > Short.MAX_VALUE) {
+                    throw new IOException("Se ha superado el máximo de horas.");
                 }
 
-                // Acumulamos las horas en el histórico
-                acumularFalta(id, modulo, horas);
+                archivo.seek(posicionModulo);
+                archivo.writeShort(nuevoTotal);
             }
         }
-
-        System.out.println("[OK] Fichajes binarios procesados correctamente.");
     }
 
     // Genera el informe de absentismo de los alumnos de 2DAM
@@ -462,24 +510,27 @@ public class ProcesadorLotes {
                 }
             }
         }
-
-        System.out.println(
-                "[OK] Informe de absentismo generado correctamente.");
     }
 
-    // Mueve un lote ZIP a la carpeta indicada
-    private static void moverLote(Path lote, Path destino)
+    // Mueve un lote ZIP (ya cerrado) a la carpeta indicada
+    private static Path moverLote(Path lote, Path destino)
             throws IOException {
 
         Files.createDirectories(destino);
 
         Path nuevoDestino = destino.resolve(lote.getFileName());
 
-        Files.move(lote, nuevoDestino,
-                StandardCopyOption.REPLACE_EXISTING);
+        try {
+            Files.move(lote, nuevoDestino,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            // Si el sistema no admite el movimiento atómico, movemos normal
+            Files.move(lote, nuevoDestino,
+                    StandardCopyOption.REPLACE_EXISTING);
+        }
 
-        System.out.println("[INFO] Lote archivado en: "
-                + Rutas.mostrar(nuevoDestino));
+        return nuevoDestino;
     }
 
     // Consulta el expediente académico de un alumno mediante su ID

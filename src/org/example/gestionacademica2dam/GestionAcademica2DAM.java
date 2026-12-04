@@ -31,7 +31,8 @@ public class GestionAcademica2DAM {
             mostrarMenu();
 
             System.out.print("  Seleccione una opción: ");
-            String entrada = scanner.nextLine();
+            // Si se cierra la entrada estándar, salimos como con la opción 0
+            String entrada = scanner.hasNextLine() ? scanner.nextLine() : "0";
 
             try {
                 opcion = Integer.parseInt(entrada);
@@ -54,7 +55,8 @@ public class GestionAcademica2DAM {
 
                     case 3:
                         System.out.print("Introduce el ID del alumno: ");
-                        int idConsulta = Integer.parseInt(scanner.nextLine());
+                        int idConsulta = Integer.parseInt(
+                                scanner.hasNextLine() ? scanner.nextLine() : "");
 
                         try {
                             ProcesadorLotes.consultarExpediente(idConsulta, alumnos);

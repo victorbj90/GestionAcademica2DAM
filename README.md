@@ -53,7 +53,7 @@ java -cp out org.example.gestionacademica2dam.GestionAcademica2DAM
 | Opción | Qué hace |
 |---|---|
 | **1** | Genera el siguiente lote de prueba `lote_2dam_semanaN.zip` en `pendientes/`. El número de semana se calcula buscando el mayor `N` existente en `pendientes/`, `procesados/` y `errores/`. |
-| **2** | Procesa todos los `.zip` de `pendientes/`: valida, actualiza censo, histórico e informe de absentismo, y mueve cada lote a `procesados/` (o a `errores/` si falla). |
+| **2** | Procesa los `.zip` de `pendientes/` por orden de nombre. Cada lote se valida entero en memoria antes de tocar el histórico: si es válido se acumulan sus faltas y va a `procesados/`; si no (vacío, corrupto, sin entradas, datos incorrectos) va a `errores/` sin modificar nada. Al final se regeneran una vez el censo y el informe de absentismo y se muestra `Resumen consumo: X lote(s) procesado(s) \| Y lote(s) movido(s) a /errores/.` |
 | **3** | Pide un ID y muestra el expediente: nota y faltas por módulo, porcentaje y estado. |
 | **4** | *Pendiente de implementar* (solo muestra un aviso). |
 | **0** | Salir. |

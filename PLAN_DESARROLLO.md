@@ -49,18 +49,18 @@ Además, la salida de consola debe ser la misma que la del PDF.
 
 Están ordenadas por dependencias. Cada fase termina con una comprobación sacada del PDF.
 
-### Fase 1 — Nombre de la carpeta raíz
+### Fase 1 — Nombre de la carpeta raíz ✅
 - Centralizar las rutas en una sola clase (p. ej. `Rutas`) con `gestion_academica_2dam` y sus subcarpetas, para no repetirlas en las tres clases.
 - Mostrar las rutas siempre con `/` (función auxiliar de formato).
 - ✔ Al arrancar sobre una carpeta limpia se crean las 5 subcarpetas y se imprime `[NIO.2] Estructura verificada en: gestion_academica_2dam/`.
 
-### Fase 2 — Generador de datos (Anexo II)
+### Fase 2 — Generador de datos (Anexo II) ✅
 - Añadir la línea `# EXPORTACION AULA VIRTUAL - CENSO 2DAM (10 ALUMNOS) + OTROS GRUPOS` al principio del TXT.
 - Guardar el **grupo** de cada fichaje (`{id, grupo, modulo, horas}`) y escribir `String.format("%-6s", grupo)` → 6 bytes.
 - Reordenar la semana 2 según la tabla 2.2 (#02 = 1011 `1DAM` PMDM 5 h; #12 = 1012 `2ASIR` DI 7 h).
 - ✔ `volcado_notas_bruto.txt` ocupa 648 bytes, `fichajes_bruto.dat` ocupa 168 bytes y el volcado hex coincide registro a registro con el Anexo II (semanas 1 y 2).
 
-### Fase 3 — Opción 2 reestructurada
+### Fase 3 — Opción 2 reestructurada ✅
 1. Listar los `.zip` de `pendientes/` **ordenados por nombre**.
 2. Para cada lote:
    - Si `Files.size == 0` → `[ERROR] Lote vacío (0 bytes)…` y se mueve a `errores/`.
