@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Level;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -57,10 +58,23 @@ public class ProcesadorLotes {
     private static final int ID_MIN = 1001;
     private static final int ID_MAX = 1010;
 
-    // Error de validación de un lote: el mensaje se muestra tal cual
+    // Error de validación de un lote: el mensaje se muestra en consola
+    // y el motivo se anota en los logs
     private static class LoteInvalidoException extends Exception {
+
+        private final String motivoLog;
+
         LoteInvalidoException(String mensaje) {
+            this(mensaje, mensaje);
+        }
+
+        LoteInvalidoException(String mensaje, String motivoLog) {
             super(mensaje);
+            this.motivoLog = motivoLog;
+        }
+
+        String getMotivoLog() {
+            return motivoLog;
         }
     }
 
@@ -139,15 +153,30 @@ public class ProcesadorLotes {
                         + Rutas.mostrar(destino));
                 procesados++;
 
+                RegistroEtl.lotes(Level.INFO, "Lote procesado correctamente: "
+                        + nombre + " -> /procesados/");
+
+                if (datos.descartados() > 0) {
+                    RegistroEtl.lotes(Level.WARNING,
+                            "Registros descartados por ciclo distinto a 2DAM en "
+                                    + nombre + ": " + datos.descartados());
+                }
+
             } catch (LoteInvalidoException e) {
                 System.out.println("[ERROR] " + e.getMessage()
                         + ", movido a /errores/: " + nombre);
                 enErrores += enviarAErrores(lote);
 
+                RegistroEtl.lotes(Level.SEVERE, "Lote movido a /errores/ ("
+                        + nombre + "): " + e.getMotivoLog());
+
             } catch (IOException e) {
                 System.out.println("[ERROR] No se pudo procesar el lote ("
                         + e.getMessage() + "), movido a /errores/: " + nombre);
                 enErrores += enviarAErrores(lote);
+
+                RegistroEtl.lotes(Level.SEVERE, "Lote movido a /errores/ ("
+                        + nombre + "): " + e.getMessage());
             }
         }
 
@@ -193,7 +222,8 @@ public class ProcesadorLotes {
             throws IOException, LoteInvalidoException {
 
         if (Files.size(lote) == 0) {
-            throw new LoteInvalidoException("Lote vacío (0 bytes)");
+            throw new LoteInvalidoException("Lote vacío (0 bytes)",
+                    "archivo físicamente vacío (0 bytes)");
         }
 
         byte[] notas = null;
@@ -239,7 +269,8 @@ public class ProcesadorLotes {
 
         if (fichajes.length % BYTES_REGISTRO != 0) {
             throw new LoteInvalidoException(
-                    "fichajes_bruto.dat corrupto (no múltiplo de 14 B)");
+                    "fichajes_bruto.dat corrupto (no múltiplo de 14 B)",
+                    "fichajes_bruto.dat no múltiplo de 14 bytes");
         }
 
         Map<Integer, Alumno> alumnos = leerNotas(notas);

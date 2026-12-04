@@ -83,7 +83,7 @@ Están ordenadas por dependencias. Cada fase termina con una comprobación sacad
 - Si no hay censo o histórico, mostrar un aviso y no generar nada.
 - ✔ Después de la semana 1, el acta coincide con la pág. 6 (1003 = REP por faltas). Después de la semana 2 cambia, porque 1005 pasa a REP.
 
-### Fase 6 — Logs, hilo demonio y cierre
+### Fase 6 — Logs, hilo demonio y cierre ✅
 - Nueva clase (p. ej. `RegistroEtl`):
   - Un `Logger` con `setUseParentHandlers(false)` para no ensuciar la consola.
   - `FileHandler` → `logs/actividad_etl.log`, en modo *append*, UTF-8, `SimpleFormatter`, nivel `INFO`.
@@ -113,5 +113,5 @@ Están ordenadas por dependencias. Cada fase termina con una comprobación sacad
 
 1. ~~**Datos de ejemplo versionados.**~~ ✅ Resuelto: la carpeta antigua se ha quitado del repositorio y `gestion_academica_2dam/` está en `.gitignore`.
 2. **Enunciado principal.** Este PDF son solo los anexos. Si hay un enunciado o una rúbrica aparte (estructura de clases obligatoria, periodo del hilo de vigilancia, entregables…), conviene revisarlo antes de la fase 6.
-3. **Origen en las líneas de log.** El PDF muestra `GestionAcademica2DAM procesarLotes` como clase y método. Para que salga igual hay que usar `logger.logp(...)` con ese origen o mover el método. ¿Importa que sea idéntico?
-4. **Periodo del hilo demonio.** El PDF muestra entradas cada 20 s. Propuesta: 20 s.
+3. ~~**Origen en las líneas de log.**~~ ✅ Resuelto: igual que el PDF (`logp` con `GestionAcademica2DAM procesarLotes`, niveles en español y `AM/PM`).
+4. ~~**Periodo del hilo demonio.**~~ ✅ Resuelto: 20 s.

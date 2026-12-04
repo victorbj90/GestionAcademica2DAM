@@ -24,6 +24,9 @@ public class GestionAcademica2DAM {
             System.out.println("[ERROR] No se pudo cargar el censo de alumnos.");
             alumnos = new java.util.LinkedHashMap<>();
         }
+        // Logs en /logs/ e hilo demonio de vigilancia
+        RegistroEtl.iniciar();
+
         Scanner scanner = new Scanner(System.in);
         int opcion;
 
@@ -80,6 +83,7 @@ public class GestionAcademica2DAM {
                         break;
 
                     case 0:
+                        RegistroEtl.detener();
                         System.out.println("Cerrando Motor ETL Académico. ¡Hasta pronto!");
                         break;
 

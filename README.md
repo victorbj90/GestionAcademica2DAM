@@ -56,7 +56,7 @@ java -cp out org.example.gestionacademica2dam.GestionAcademica2DAM
 | **2** | Procesa los `.zip` de `pendientes/` por orden de nombre. Cada lote se valida entero en memoria antes de tocar el histórico: si es válido se acumulan sus faltas y va a `procesados/`; si no (vacío, corrupto, sin entradas, datos incorrectos) va a `errores/` sin modificar nada. Al final se regeneran una vez el censo y el informe de absentismo y se muestra `Resumen consumo: X lote(s) procesado(s) \| Y lote(s) movido(s) a /errores/.` |
 | **3** | Pide un ID de 2º DAM y muestra el expediente: nota y faltas por módulo (leídas del histórico con acceso aleatorio), porcentaje y estado `NORMAL`/`PERDIDA_EC`. |
 | **4** | Emite `informes/acta_final_2dam.csv` con el dictamen de cada alumno: `TIT` si aprueba los 4 módulos (nota ≥ 5) **y** no supera el 20 % de faltas en ninguno; si no, `REP`. La nota media solo se rellena para `TIT`. |
-| **0** | Salir. |
+| **0** | Detiene el hilo de vigilancia, cierra los ficheros de log (sin dejar `.lck`) y sale. |
 
 Flujo típico: **1 → 2 → 3 → 4**. El censo se carga al arrancar y se recarga automáticamente después de cada procesamiento (opción 2).
 
@@ -69,6 +69,7 @@ GestionAcademica2DAM/
 │   ├── GeneradorDatosPrueba.java   # genera lotes ZIP de prueba (semana 1 y semana 2)
 │   ├── ProcesadorLotes.java        # lee ZIP, valida, genera informes, consulta expedientes
 │   ├── ActaFinal.java              # emite el Acta Final de Titulación (opción 4)
+│   ├── RegistroEtl.java            # logs (java.util.logging) e hilo demonio de vigilancia
 │   ├── Rutas.java                  # rutas centralizadas de carpetas y ficheros
 │   └── Alumno.java                 # modelo: id, nombre y 4 notas
 └── gestion_academica_2dam/          # datos de trabajo (se crea al arrancar)
@@ -76,7 +77,7 @@ GestionAcademica2DAM/
     ├── procesados/                 # lotes procesados correctamente
     ├── errores/                    # lotes rechazados
     ├── informes/                   # censo CSV, histórico binario, informe de absentismo
-    └── logs/                       # reservado (aún no se usa)
+    └── logs/                       # actividad, incidencias y vigilancia
 ```
 
 Todas las carpetas se crean automáticamente al arrancar el programa.
@@ -128,6 +129,23 @@ Se ignoran los registros de otros grupos y los IDs fuera del rango 1001–1010.
 | `informe_absentismo_2dam.csv` | CSV `;`, UTF-8 con BOM (para Excel) | Una fila por alumno y módulo con faltas: `ID;Alumno;Modulo;Horas_Totales;Horas_Falta;Porcentaje;Estado`. |
 | `acta_final_2dam.csv` | CSV `;`, UTF-8 con BOM (para Excel) | Acta de todos los alumnos ordenada por ID: `ID;Alumno;AD;DI;PMDM;PSP;Dictamen;Nota_Media`. Se regenera cada vez que se usa la opción 4. |
 
+### Logs en `logs/`
+
+Se abren al arrancar, en UTF-8 y en modo anexado (se conservan entre sesiones):
+
+| Fichero | Contenido |
+|---|---|
+| `actividad_etl.log` | Eventos de la opción 2 de nivel `INFORMACIÓN` y superiores (lote procesado, registros descartados, lote movido a `errores/`). |
+| `incidencias_errores.log` | Solo `ADVERTENCIA` y `GRAVE`. |
+| `vigilancia_sistema.log` | Lo escribe un hilo demonio (`ScheduledExecutorService`) cada 20 s: lotes pendientes y lotes en cuarentena con su tamaño. |
+
+Formato de los dos primeros (igual que el Anexo I):
+
+```
+nov 21, 2026 7:45:10 PM GestionAcademica2DAM procesarLotes
+GRAVE: Lote movido a /errores/ (lote_vacio.zip): archivo físicamente vacío (0 bytes)
+```
+
 ### Reglas de absentismo
 
 Horas totales por módulo:
@@ -147,7 +165,6 @@ Para repetir el proceso con datos limpios, borra a mano el contenido de `gestion
 - El **histórico binario está limitado a los IDs 1001–1010**; cualquier otro ID se ignora en los fichajes.
 - El **generador solo tiene dos juegos de fichajes**: la semana 1 usa los de la semana 1 y cualquier semana posterior reutiliza los de la semana 2.
 - Procesar el **mismo lote dos veces** suma de nuevo sus faltas en el histórico.
-- La carpeta `logs/` se crea pero todavía no se escribe ningún log.
 
 ## Autor
 
